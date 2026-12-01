@@ -1,13 +1,19 @@
 import { createClient } from "@supabase/supabase-js";
+import { obterTokenValido, TINY_API_BASE } from "@/lib/tiny-oauth";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 /**
  * Diagnóstico temporário — conferir por que maio aparece vazio no balanço
- * mensal. Agrupa as propostas do ano corrente por mês de criação. Remover
- * depois.
+ * mensal. Agrupa as propostas do ano corrente por mês de criação, e com
+ * ?mesTiny=AAAA-MM cruza direto com a Tiny (sem depender de login manual)
+ * pra ver se o mês existe lá e não foi sincronizado. Remover depois.
  */
-export async function GET() {
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const mesTiny = url.searchParams.get("mesTiny");
+
   const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!, {
     auth: { persistSession: false },
   });
@@ -31,5 +37,18 @@ export async function GET() {
   const maisAntiga = data?.[0]?.data_criacao ?? null;
   const maisRecente = data?.[data.length - 1]?.data_criacao ?? null;
 
-  return Response.json({ total: data?.length ?? 0, maisAntiga, maisRecente, porMes });
+  let naTiny: unknown = null;
+  if (mesTiny) {
+    const [ano, mes] = mesTiny.split("-").map(Number);
+    const dataFim = new Date(Date.UTC(ano, mes, 0)).toISOString().slice(0, 10);
+    const token = await obterTokenValido();
+    const resp = await fetch(`${TINY_API_BASE}/orcamentos?dataInicio=${mesTiny}-01&dataFim=${dataFim}&limit=100`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    naTiny = resp.ok
+      ? await resp.json()
+      : { erro: `Tiny respondeu ${resp.status}`, corpo: await resp.text() };
+  }
+
+  return Response.json({ total: data?.length ?? 0, maisAntiga, maisRecente, porMes, naTiny });
 }

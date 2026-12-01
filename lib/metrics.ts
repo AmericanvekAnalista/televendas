@@ -243,6 +243,23 @@ export function balancoMensal(propostas: Proposta[], ano: number, ateMes: number
   return serie;
 }
 
+/**
+ * Concluídas por vendedor(a) no ano corrente inteiro, independente do
+ * toggle semana/mês — aquele painel fica vazio bem no início de um
+ * período novo (ex: dia 1 do mês), então esse dá uma visão estável de
+ * quem fechou o quê, pro painel de balanço anual.
+ */
+export function concluidasPorVendedorNoAno(propostas: Proposta[], ano: number): Record<string, Contagem> {
+  const inicio = new Date(Date.UTC(ano, 0, 1));
+  const fim = new Date(Date.UTC(ano, 11, 31));
+  const resultado: Record<string, Contagem> = {};
+  for (const p of propostas) {
+    if (p.status !== "concluida" || !noIntervalo(p.dataCriacao, inicio, fim)) continue;
+    resultado[p.vendedor] = somar(resultado[p.vendedor] ?? contagemVazia(), p);
+  }
+  return resultado;
+}
+
 /** Rascunhos criados há mais de `limiteDias` e ainda sem movimentação — achado recorrente nos prints enviados. */
 export function rascunhosParados(propostas: Proposta[], referencia: Date, limiteDias = 15): Contagem {
   return propostas

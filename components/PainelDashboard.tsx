@@ -19,6 +19,7 @@ interface PainelDashboardProps {
   series: Record<UnidadePeriodo, PontoSerie[]>;
   balancoMensal: PontoBalancoMensal[];
   anoBalanco: number;
+  concluidasPorVendedorAno: Record<string, Contagem>;
   rascunhosParados: Contagem;
   curvaABC: ResumoCurvaABC;
   semDados: boolean;
@@ -33,6 +34,7 @@ export function PainelDashboard({
   series,
   balancoMensal,
   anoBalanco,
+  concluidasPorVendedorAno,
   rascunhosParados,
   curvaABC,
   semDados,
@@ -158,7 +160,15 @@ export function PainelDashboard({
 
       <TendenciaConcluidas serie={serie} unidade={unidade} />
 
-      <BalancoMensal serie={balancoMensal} ano={anoBalanco} />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <BalancoMensal serie={balancoMensal} ano={anoBalanco} />
+        <RankingVendedores
+          porVendedor={concluidasPorVendedorAno}
+          titulo={`Concluídas por vendedor(a) — ${anoBalanco}`}
+          subtitulo="Valor de propostas concluídas no ano, por responsável"
+          semDadosTexto="Nenhuma proposta concluída no ano ainda."
+        />
+      </div>
 
       <CurvaABC resumo={curvaABC} />
 

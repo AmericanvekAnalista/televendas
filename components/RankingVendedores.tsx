@@ -9,6 +9,9 @@ import { ChartTooltipCard } from "./ChartTooltipCard";
 
 interface RankingVendedoresProps {
   porVendedor: Record<string, Contagem>;
+  titulo?: string;
+  subtitulo?: string;
+  semDadosTexto?: string;
 }
 
 interface LinhaRanking {
@@ -17,7 +20,12 @@ interface LinhaRanking {
   valor: number;
 }
 
-export function RankingVendedores({ porVendedor }: RankingVendedoresProps) {
+export function RankingVendedores({
+  porVendedor,
+  titulo = "Concluídas por vendedor(a)",
+  subtitulo = "Valor de propostas concluídas no período, por responsável",
+  semDadosTexto = "Nenhuma proposta concluída no período.",
+}: RankingVendedoresProps) {
   const modo = useModo();
   const cores = CORES[modo];
 
@@ -28,8 +36,8 @@ export function RankingVendedores({ porVendedor }: RankingVendedoresProps) {
   if (dados.length === 0) {
     return (
       <div className="rounded-xl border border-border bg-surface p-4 sm:p-5">
-        <h3 className="mb-1 text-sm font-medium text-text-secondary">Concluídas por vendedor(a)</h3>
-        <p className="text-sm text-text-muted">Nenhuma proposta concluída no período.</p>
+        <h3 className="mb-1 text-sm font-medium text-text-secondary">{titulo}</h3>
+        <p className="text-sm text-text-muted">{semDadosTexto}</p>
       </div>
     );
   }
@@ -38,8 +46,8 @@ export function RankingVendedores({ porVendedor }: RankingVendedoresProps) {
 
   return (
     <div className="rounded-xl border border-border bg-surface p-4 sm:p-5">
-      <h3 className="mb-1 text-sm font-medium text-text-secondary">Concluídas por vendedor(a)</h3>
-      <p className="mb-4 text-xs text-text-muted">Valor de propostas concluídas no período, por responsável</p>
+      <h3 className="mb-1 text-sm font-medium text-text-secondary">{titulo}</h3>
+      <p className="mb-4 text-xs text-text-muted">{subtitulo}</p>
       <ResponsiveContainer width="100%" height={altura}>
         <BarChart data={dados} layout="vertical" margin={{ top: 0, right: 48, left: 0, bottom: 0 }}>
           <XAxis type="number" hide />

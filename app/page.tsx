@@ -1,0 +1,65 @@
+import { PainelDashboard } from "@/components/PainelDashboard";
+import {
+  compararPeriodo,
+  comparativoMesCalendario,
+  serieTendencia,
+  balancoMensal,
+  concluidasPorVendedorNoAno,
+  rascunhosParados,
+} from "@/lib/metrics";
+import type { Comparativo } from "@/lib/metrics";
+import { curvaABCAnoCorrente } from "@/lib/curva-abc";
+import { lerPropostasSalvas, lerItensVendidos } from "@/lib/store";
+import { loginConfigurado } from "@/lib/auth";
+
+// Sem isso, o Next serviria a versão pré-renderizada em build (sem os dados
+// importados depois) em vez de consultar o Supabase a cada acesso.
+export const dynamic = "force-dynamic";
+
+export default async function Page() {
+  const [propostas, itensVendidos] = await Promise.all([lerPropostasSalvas(), lerItensVendidos()]);
+  const referencia = new Date();
+  const semDados = propostas.length === 0;
+
+  const anoCorrente = referencia.getUTCFullYear();
+  const mesAtualNumero = referencia.getUTCMonth() + 1;
+  const comparativosPorMes: Record<number, Comparativo> = {};
+  for (let m = 1; m <= mesAtualNumero; m++) {
+    comparativosPorMes[m] = comparativoMesCalendario(propostas, anoCorrente, m, referencia);
+  }
+  const comparativos = {
+    semana: compararPeriodo(propostas, "semana", referencia),
+    mes: comparativosPorMes[mesAtualNumero],
+  };
+  const series = {
+    semana: serieTendencia(propostas, "semana", referencia, 8),
+    // 9 pra cobrir desde janeiro, agora que o backfill histórico trouxe o ano todo.
+    mes: serieTendencia(propostas, "mes", referencia, 9),
+  };
+  const parados = rascunhosParados(propostas, referencia, 15);
+  const curvaABC = curvaABCAnoCorrente(itensVendidos, referencia);
+  const empresa = process.env.EMPRESA_NOME || null;
+  // Mês atual (0-indexado) == quantidade de meses já fechados no ano — cobre
+  // jan-nov quando rodado em dezembro, e segue certo nos meses seguintes.
+  const dadosBalanco = balancoMensal(propostas, anoCorrente, referencia.getUTCMonth());
+  const concluidasPorVendedorAno = concluidasPorVendedorNoAno(propostas, anoCorrente);
+
+  return (
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+      <PainelDashboard
+        comparativos={comparativos}
+        comparativosPorMes={comparativosPorMes}
+        mesAtualNumero={mesAtualNumero}
+        series={series}
+        balancoMensal={dadosBalanco}
+        anoBalanco={anoCorrente}
+        concluidasPorVendedorAno={concluidasPorVendedorAno}
+        rascunhosParados={parados}
+        curvaABC={curvaABC}
+        semDados={semDados}
+        empresa={empresa}
+        loginConfigurado={loginConfigurado()}
+      />
+    </main>
+  );
+}

@@ -6,9 +6,10 @@ import Link from "next/link";
 import { StatTile } from "./StatTile";
 import { EstagiosFunil } from "./EstagiosFunil";
 import { TendenciaConcluidas } from "./TendenciaConcluidas";
+import { BalancoMensal } from "./BalancoMensal";
 import { RankingVendedores } from "./RankingVendedores";
 import { CurvaABC } from "./CurvaABC";
-import type { Comparativo, Contagem, PontoSerie, UnidadePeriodo } from "@/lib/metrics";
+import type { Comparativo, Contagem, PontoBalancoMensal, PontoSerie, UnidadePeriodo } from "@/lib/metrics";
 import { calcularDelta } from "@/lib/metrics";
 import type { ResumoCurvaABC } from "@/lib/curva-abc";
 import { formatarMoeda, formatarMoedaCompacta, formatarNumero, formatarPercentual } from "@/lib/format";
@@ -16,6 +17,8 @@ import { formatarMoeda, formatarMoedaCompacta, formatarNumero, formatarPercentua
 interface PainelDashboardProps {
   comparativos: Record<UnidadePeriodo, Comparativo>;
   series: Record<UnidadePeriodo, PontoSerie[]>;
+  balancoMensal: PontoBalancoMensal[];
+  anoBalanco: number;
   rascunhosParados: Contagem;
   curvaABC: ResumoCurvaABC;
   semDados: boolean;
@@ -28,6 +31,8 @@ const SEM_DELTA = { abs: 0, pct: null } as const;
 export function PainelDashboard({
   comparativos,
   series,
+  balancoMensal,
+  anoBalanco,
   rascunhosParados,
   curvaABC,
   semDados,
@@ -152,6 +157,8 @@ export function PainelDashboard({
       </div>
 
       <TendenciaConcluidas serie={serie} unidade={unidade} />
+
+      <BalancoMensal serie={balancoMensal} ano={anoBalanco} />
 
       <CurvaABC resumo={curvaABC} />
 

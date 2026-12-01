@@ -213,6 +213,36 @@ export function serieTendencia(propostas: Proposta[], unidade: UnidadePeriodo, r
   return serie;
 }
 
+export interface PontoBalancoMensal {
+  rotulo: string;
+  mes: number;
+  count: number;
+  valor: number;
+}
+
+/**
+ * Volume de propostas por mês do calendário de `ano`, de janeiro até
+ * `ateMes` (1-12) — pro balanço de crescimento ano a ano pedido pelo
+ * Marcelo via Anna Karolina. Ao contrário de `serieTendencia` (janela
+ * corrida a partir de hoje), aqui os meses são fixos no calendário: útil
+ * pra "como foi esse ano, mês a mês", não pros últimos N períodos.
+ */
+export function balancoMensal(propostas: Proposta[], ano: number, ateMes: number): PontoBalancoMensal[] {
+  const serie: PontoBalancoMensal[] = [];
+  for (let mes = 1; mes <= ateMes; mes++) {
+    const inicio = new Date(Date.UTC(ano, mes - 1, 1));
+    const fim = new Date(Date.UTC(ano, mes, 0));
+    const doMes = propostas.filter((p) => p.status !== "modelo" && noIntervalo(p.dataCriacao, inicio, fim));
+    serie.push({
+      rotulo: inicio.toLocaleDateString("pt-BR", { month: "short", timeZone: "UTC" }).replace(".", ""),
+      mes,
+      count: doMes.length,
+      valor: doMes.reduce((acc, p) => acc + p.valor, 0),
+    });
+  }
+  return serie;
+}
+
 /** Rascunhos criados há mais de `limiteDias` e ainda sem movimentação — achado recorrente nos prints enviados. */
 export function rascunhosParados(propostas: Proposta[], referencia: Date, limiteDias = 15): Contagem {
   return propostas

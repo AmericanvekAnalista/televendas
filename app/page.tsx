@@ -1,5 +1,5 @@
 import { PainelDashboard } from "@/components/PainelDashboard";
-import { compararPeriodo, serieTendencia, rascunhosParados } from "@/lib/metrics";
+import { compararPeriodo, serieTendencia, balancoMensal, rascunhosParados } from "@/lib/metrics";
 import { curvaABCAnoCorrente } from "@/lib/curva-abc";
 import { lerPropostasSalvas, lerItensVendidos } from "@/lib/store";
 import { loginConfigurado } from "@/lib/auth";
@@ -25,12 +25,18 @@ export default async function Page() {
   const parados = rascunhosParados(propostas, referencia, 15);
   const curvaABC = curvaABCAnoCorrente(itensVendidos, referencia);
   const empresa = process.env.EMPRESA_NOME || null;
+  const anoBalanco = referencia.getUTCFullYear();
+  // Mês atual (0-indexado) == quantidade de meses já fechados no ano — cobre
+  // jan-nov quando rodado em dezembro, e segue certo nos meses seguintes.
+  const dadosBalanco = balancoMensal(propostas, anoBalanco, referencia.getUTCMonth());
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
       <PainelDashboard
         comparativos={comparativos}
         series={series}
+        balancoMensal={dadosBalanco}
+        anoBalanco={anoBalanco}
         rascunhosParados={parados}
         curvaABC={curvaABC}
         semDados={semDados}

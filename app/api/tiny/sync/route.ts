@@ -136,6 +136,8 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const janela = Number(url.searchParams.get("janela")) || JANELA_DIAS;
   const offset = Number(url.searchParams.get("offset")) || 0;
+  const dataInicioParam = url.searchParams.get("dataInicio");
+  const dataFimParam = url.searchParams.get("dataFim");
 
   let token: string;
   try {
@@ -144,70 +146,96 @@ export async function GET(request: Request) {
     return Response.json({ erro: (e as Error).message }, { status: 400 });
   }
 
-  const limiteData = new Date();
-  limiteData.setDate(limiteData.getDate() - janela);
-  const limiteDataStr = limiteData.toISOString().slice(0, 10);
-
-  // 1. Lista paginada (mais recentes primeiro), parando assim que a página
-  // só tem orçamentos mais antigos que a janela que nos interessa. Uma
-  // página que falha mesmo após as tentativas não é "acabou a lista" — é
-  // rate limit; reportar como erro em vez de devolver "zero encontrado"
-  // (que já nos confundiu, indistinguível de uma janela genuinamente vazia).
-  const todosItens: ItemLista[] = [];
   const limit = 100;
-  for (let paginaOffset = 0; ; paginaOffset += limit) {
-    const { status, dado: pagina } = await buscarJson<{ itens: ItemLista[]; paginacao: { total: number } }>(
-      `/orcamentos?limit=${limit}&offset=${paginaOffset}`,
-      token,
-      5,
-      800,
-    );
-    if (!pagina) {
-      return Response.json(
-        { erro: `Falha ao listar orçamentos da Tiny (rate limit provável, HTTP ${status}). Tente novamente em alguns minutos.` },
-        { status: 502 },
-      );
-    }
-    if (pagina.itens.length === 0) break;
-    todosItens.push(...pagina.itens.filter((i) => i.data >= limiteDataStr));
-    const maisAntigoDaPagina = pagina.itens[pagina.itens.length - 1].data;
-    if (maisAntigoDaPagina < limiteDataStr || paginaOffset + limit >= pagina.paginacao.total) break;
-  }
+  const todosItens: ItemLista[] = [];
 
-  // 1b. A Tiny não expõe data de alteração de situação — só a de criação —
-  // então um orçamento criado fora da janela acima, mas concluído (ou não
-  // aprovado) só depois, nunca mais seria revisitado por ela (ficaria
-  // "aberto" no nosso banco pra sempre). Busca esses dois estados finais
-  // separadamente, filtrando no servidor da própria Tiny por situação +
-  // período (mês atual + anterior, o que os comparativos do painel usam) —
-  // como o volume de concluídos/não aprovados é bem menor que o de
-  // orçamentos no geral, isso cabe sem reintroduzir o timeout que nos fez
-  // reduzir a janela principal.
-  const inicioPeriodoRelatorio = new Date();
-  inicioPeriodoRelatorio.setDate(1);
-  inicioPeriodoRelatorio.setMonth(inicioPeriodoRelatorio.getMonth() - 1);
-  const inicioPeriodoRelatorioStr = inicioPeriodoRelatorio.toISOString().slice(0, 10);
-  const hojeStr = new Date().toISOString().slice(0, 10);
-
-  for (const situacao of ["Concluído", "Não aprovado"]) {
+  if (dataInicioParam && dataFimParam) {
+    // Backfill de um intervalo específico do calendário (ex: um mês antigo
+    // que ficou sem sincronizar) — filtra no servidor da própria Tiny por
+    // dataInicio/dataFim, em vez de escanear a partir de hoje até lá (o que
+    // bateria no mesmo limite de tempo que fez a janela padrão da
+    // Americanvek ser reduzida). Como é um intervalo fechado e específico,
+    // não precisa do passo 1b abaixo — já pega todas as situações.
     for (let paginaOffset = 0; ; paginaOffset += limit) {
       const { status, dado: pagina } = await buscarJson<{ itens: ItemLista[]; paginacao: { total: number } }>(
-        `/orcamentos?situacao=${encodeURIComponent(situacao)}&dataInicio=${inicioPeriodoRelatorioStr}&dataFim=${hojeStr}&limit=${limit}&offset=${paginaOffset}`,
+        `/orcamentos?dataInicio=${dataInicioParam}&dataFim=${dataFimParam}&limit=${limit}&offset=${paginaOffset}`,
         token,
         5,
         800,
       );
       if (!pagina) {
         return Response.json(
-          {
-            erro: `Falha ao listar orçamentos "${situacao}" da Tiny (rate limit provável, HTTP ${status}). Tente novamente em alguns minutos.`,
-          },
+          { erro: `Falha ao listar orçamentos da Tiny (rate limit provável, HTTP ${status}). Tente novamente em alguns minutos.` },
+          { status: 502 },
+        );
+      }
+      todosItens.push(...pagina.itens);
+      if (pagina.itens.length === 0 || paginaOffset + limit >= pagina.paginacao.total) break;
+    }
+  } else {
+    const limiteData = new Date();
+    limiteData.setDate(limiteData.getDate() - janela);
+    const limiteDataStr = limiteData.toISOString().slice(0, 10);
+
+    // 1. Lista paginada (mais recentes primeiro), parando assim que a página
+    // só tem orçamentos mais antigos que a janela que nos interessa. Uma
+    // página que falha mesmo após as tentativas não é "acabou a lista" — é
+    // rate limit; reportar como erro em vez de devolver "zero encontrado"
+    // (que já nos confundiu, indistinguível de uma janela genuinamente vazia).
+    for (let paginaOffset = 0; ; paginaOffset += limit) {
+      const { status, dado: pagina } = await buscarJson<{ itens: ItemLista[]; paginacao: { total: number } }>(
+        `/orcamentos?limit=${limit}&offset=${paginaOffset}`,
+        token,
+        5,
+        800,
+      );
+      if (!pagina) {
+        return Response.json(
+          { erro: `Falha ao listar orçamentos da Tiny (rate limit provável, HTTP ${status}). Tente novamente em alguns minutos.` },
           { status: 502 },
         );
       }
       if (pagina.itens.length === 0) break;
-      todosItens.push(...pagina.itens);
-      if (paginaOffset + limit >= pagina.paginacao.total) break;
+      todosItens.push(...pagina.itens.filter((i) => i.data >= limiteDataStr));
+      const maisAntigoDaPagina = pagina.itens[pagina.itens.length - 1].data;
+      if (maisAntigoDaPagina < limiteDataStr || paginaOffset + limit >= pagina.paginacao.total) break;
+    }
+
+    // 1b. A Tiny não expõe data de alteração de situação — só a de criação —
+    // então um orçamento criado fora da janela acima, mas concluído (ou não
+    // aprovado) só depois, nunca mais seria revisitado por ela (ficaria
+    // "aberto" no nosso banco pra sempre). Busca esses dois estados finais
+    // separadamente, filtrando no servidor da própria Tiny por situação +
+    // período (mês atual + anterior, o que os comparativos do painel usam) —
+    // como o volume de concluídos/não aprovados é bem menor que o de
+    // orçamentos no geral, isso cabe sem reintroduzir o timeout que nos fez
+    // reduzir a janela principal.
+    const inicioPeriodoRelatorio = new Date();
+    inicioPeriodoRelatorio.setDate(1);
+    inicioPeriodoRelatorio.setMonth(inicioPeriodoRelatorio.getMonth() - 1);
+    const inicioPeriodoRelatorioStr = inicioPeriodoRelatorio.toISOString().slice(0, 10);
+    const hojeStr = new Date().toISOString().slice(0, 10);
+
+    for (const situacao of ["Concluído", "Não aprovado"]) {
+      for (let paginaOffset = 0; ; paginaOffset += limit) {
+        const { status, dado: pagina } = await buscarJson<{ itens: ItemLista[]; paginacao: { total: number } }>(
+          `/orcamentos?situacao=${encodeURIComponent(situacao)}&dataInicio=${inicioPeriodoRelatorioStr}&dataFim=${hojeStr}&limit=${limit}&offset=${paginaOffset}`,
+          token,
+          5,
+          800,
+        );
+        if (!pagina) {
+          return Response.json(
+            {
+              erro: `Falha ao listar orçamentos "${situacao}" da Tiny (rate limit provável, HTTP ${status}). Tente novamente em alguns minutos.`,
+            },
+            { status: 502 },
+          );
+        }
+        if (pagina.itens.length === 0) break;
+        todosItens.push(...pagina.itens);
+        if (paginaOffset + limit >= pagina.paginacao.total) break;
+      }
     }
   }
 

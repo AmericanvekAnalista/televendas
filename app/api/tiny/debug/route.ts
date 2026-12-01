@@ -5,14 +5,16 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * Diagnóstico temporário — conferir por que maio aparece vazio no balanço
- * mensal. Agrupa as propostas do ano corrente por mês de criação, e com
- * ?mesTiny=AAAA-MM cruza direto com a Tiny (sem depender de login manual)
- * pra ver se o mês existe lá e não foi sincronizado. Remover depois.
+ * Diagnóstico temporário — conferir, mês a mês, se o banco bate com a
+ * Tiny no ano corrente (sem depender de login manual na Tiny). Pra cada
+ * mês de jan até o mês informado em `?ateMes=` (padrão: mês atual - 1),
+ * busca só o total da Tiny (limit=1, não precisa dos itens) e compara
+ * com a contagem salva. Remover depois.
  */
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const mesTiny = url.searchParams.get("mesTiny");
+  const ano = Number(url.searchParams.get("ano")) || new Date().getUTCFullYear();
+  const ateMes = Number(url.searchParams.get("ateMes")) || new Date().getUTCMonth();
 
   const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!, {
     auth: { persistSession: false },
@@ -20,35 +22,32 @@ export async function GET(request: Request) {
 
   const { data, error } = await supabase
     .from("propostas_televendas")
-    .select("numero, data_criacao, status")
+    .select("numero, data_criacao")
     .order("data_criacao");
   if (error) return Response.json({ erro: error.message }, { status: 500 });
 
-  const porMes: Record<string, { count: number; exemplos: { numero: number; data_criacao: string }[] }> = {};
+  const noBancoPorMes = new Map<string, number>();
   for (const r of data ?? []) {
     const chave = (r.data_criacao as string).slice(0, 7);
-    if (!porMes[chave]) porMes[chave] = { count: 0, exemplos: [] };
-    porMes[chave].count++;
-    if (porMes[chave].exemplos.length < 3) {
-      porMes[chave].exemplos.push({ numero: r.numero as number, data_criacao: r.data_criacao as string });
-    }
+    noBancoPorMes.set(chave, (noBancoPorMes.get(chave) ?? 0) + 1);
   }
 
-  const maisAntiga = data?.[0]?.data_criacao ?? null;
-  const maisRecente = data?.[data.length - 1]?.data_criacao ?? null;
-
-  let naTiny: unknown = null;
-  if (mesTiny) {
-    const [ano, mes] = mesTiny.split("-").map(Number);
+  const token = await obterTokenValido();
+  const porMes: { mes: string; noBanco: number; naTiny: number; diferenca: number }[] = [];
+  for (let mes = 1; mes <= ateMes; mes++) {
+    const chave = `${ano}-${String(mes).padStart(2, "0")}`;
     const dataFim = new Date(Date.UTC(ano, mes, 0)).toISOString().slice(0, 10);
-    const token = await obterTokenValido();
-    const resp = await fetch(`${TINY_API_BASE}/orcamentos?dataInicio=${mesTiny}-01&dataFim=${dataFim}&limit=100`, {
+    const resp = await fetch(`${TINY_API_BASE}/orcamentos?dataInicio=${chave}-01&dataFim=${dataFim}&limit=1`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    naTiny = resp.ok
-      ? await resp.json()
-      : { erro: `Tiny respondeu ${resp.status}`, corpo: await resp.text() };
+    if (!resp.ok) {
+      porMes.push({ mes: chave, noBanco: noBancoPorMes.get(chave) ?? 0, naTiny: -1, diferenca: -1 });
+      continue;
+    }
+    const pagina = (await resp.json()) as { paginacao: { total: number } };
+    const noBanco = noBancoPorMes.get(chave) ?? 0;
+    porMes.push({ mes: chave, noBanco, naTiny: pagina.paginacao.total, diferenca: pagina.paginacao.total - noBanco });
   }
 
-  return Response.json({ total: data?.length ?? 0, maisAntiga, maisRecente, porMes, naTiny });
+  return Response.json({ totalNoBanco: data?.length ?? 0, porMes });
 }

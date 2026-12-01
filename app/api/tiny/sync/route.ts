@@ -174,10 +174,52 @@ export async function GET(request: Request) {
     if (maisAntigoDaPagina < limiteDataStr || paginaOffset + limit >= pagina.paginacao.total) break;
   }
 
+  // 1b. A Tiny não expõe data de alteração de situação — só a de criação —
+  // então um orçamento criado fora da janela acima, mas concluído (ou não
+  // aprovado) só depois, nunca mais seria revisitado por ela (ficaria
+  // "aberto" no nosso banco pra sempre). Busca esses dois estados finais
+  // separadamente, filtrando no servidor da própria Tiny por situação +
+  // período (mês atual + anterior, o que os comparativos do painel usam) —
+  // como o volume de concluídos/não aprovados é bem menor que o de
+  // orçamentos no geral, isso cabe sem reintroduzir o timeout que nos fez
+  // reduzir a janela principal.
+  const inicioPeriodoRelatorio = new Date();
+  inicioPeriodoRelatorio.setDate(1);
+  inicioPeriodoRelatorio.setMonth(inicioPeriodoRelatorio.getMonth() - 1);
+  const inicioPeriodoRelatorioStr = inicioPeriodoRelatorio.toISOString().slice(0, 10);
+  const hojeStr = new Date().toISOString().slice(0, 10);
+
+  for (const situacao of ["Concluído", "Não aprovado"]) {
+    for (let paginaOffset = 0; ; paginaOffset += limit) {
+      const { status, dado: pagina } = await buscarJson<{ itens: ItemLista[]; paginacao: { total: number } }>(
+        `/orcamentos?situacao=${encodeURIComponent(situacao)}&dataInicio=${inicioPeriodoRelatorioStr}&dataFim=${hojeStr}&limit=${limit}&offset=${paginaOffset}`,
+        token,
+        5,
+        800,
+      );
+      if (!pagina) {
+        return Response.json(
+          {
+            erro: `Falha ao listar orçamentos "${situacao}" da Tiny (rate limit provável, HTTP ${status}). Tente novamente em alguns minutos.`,
+          },
+          { status: 502 },
+        );
+      }
+      if (pagina.itens.length === 0) break;
+      todosItens.push(...pagina.itens);
+      if (paginaOffset + limit >= pagina.paginacao.total) break;
+    }
+  }
+
+  // A busca acima pode reencontrar itens já pegos pela janela principal —
+  // mantém só a primeira ocorrência de cada id.
+  const idsVistos = new Set<number>();
+  const todosItensSemDuplicata = todosItens.filter((i) => (idsVistos.has(i.id) ? false : (idsVistos.add(i.id), true)));
+
   // Corta o lote desta chamada — em janelas grandes (backfill) o resto fica
   // pra próxima chamada, com offset=proximoOffset.
-  const itens = todosItens.slice(offset, offset + LOTE_HISTORICO);
-  const proximoOffset = offset + LOTE_HISTORICO < todosItens.length ? offset + LOTE_HISTORICO : null;
+  const itens = todosItensSemDuplicata.slice(offset, offset + LOTE_HISTORICO);
+  const proximoOffset = offset + LOTE_HISTORICO < todosItensSemDuplicata.length ? offset + LOTE_HISTORICO : null;
 
   // 2. Detalhe de cada um — só ele tem quem assinou a proposta. Uma falha
   // aqui não é cosmética como no nome do cliente: o orçamento inteiro fica

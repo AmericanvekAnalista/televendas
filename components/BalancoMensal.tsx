@@ -41,7 +41,7 @@ export function BalancoMensal({ serie, ano }: BalancoMensalProps) {
                 <ChartTooltipCard
                   titulo={`${d.rotulo}/${ano}`}
                   linhas={[
-                    { rotulo: "Propostas", valor: formatarNumero(d.count), cor: cores.categorico[0] },
+                    { rotulo: "Propostas", valor: formatarNumero(d.count), cor: cores.brand },
                     { rotulo: "Valor total", valor: formatarMoedaCompacta(d.valor) },
                   ]}
                 />
@@ -53,7 +53,7 @@ export function BalancoMensal({ serie, ano }: BalancoMensalProps) {
             radius={[4, 4, 0, 0]}
             maxBarSize={36}
             isAnimationActive={false}
-            fill={cores.categorico[0]}
+            fill={cores.brand}
           >
             <LabelList
               dataKey="count"

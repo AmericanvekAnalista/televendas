@@ -1,5 +1,13 @@
 import { PainelDashboard } from "@/components/PainelDashboard";
-import { compararPeriodo, serieTendencia, balancoMensal, concluidasPorVendedorNoAno, rascunhosParados } from "@/lib/metrics";
+import {
+  compararPeriodo,
+  comparativoMesCalendario,
+  serieTendencia,
+  balancoMensal,
+  concluidasPorVendedorNoAno,
+  rascunhosParados,
+} from "@/lib/metrics";
+import type { Comparativo } from "@/lib/metrics";
 import { curvaABCAnoCorrente } from "@/lib/curva-abc";
 import { lerPropostasSalvas, lerItensVendidos } from "@/lib/store";
 import { loginConfigurado } from "@/lib/auth";
@@ -13,9 +21,15 @@ export default async function Page() {
   const referencia = new Date();
   const semDados = propostas.length === 0;
 
+  const anoCorrente = referencia.getUTCFullYear();
+  const mesAtualNumero = referencia.getUTCMonth() + 1;
+  const comparativosPorMes: Record<number, Comparativo> = {};
+  for (let m = 1; m <= mesAtualNumero; m++) {
+    comparativosPorMes[m] = comparativoMesCalendario(propostas, anoCorrente, m, referencia);
+  }
   const comparativos = {
     semana: compararPeriodo(propostas, "semana", referencia),
-    mes: compararPeriodo(propostas, "mes", referencia),
+    mes: comparativosPorMes[mesAtualNumero],
   };
   const series = {
     semana: serieTendencia(propostas, "semana", referencia, 8),
@@ -25,19 +39,20 @@ export default async function Page() {
   const parados = rascunhosParados(propostas, referencia, 15);
   const curvaABC = curvaABCAnoCorrente(itensVendidos, referencia);
   const empresa = process.env.EMPRESA_NOME || null;
-  const anoBalanco = referencia.getUTCFullYear();
   // Mês atual (0-indexado) == quantidade de meses já fechados no ano — cobre
   // jan-nov quando rodado em dezembro, e segue certo nos meses seguintes.
-  const dadosBalanco = balancoMensal(propostas, anoBalanco, referencia.getUTCMonth());
-  const concluidasPorVendedorAno = concluidasPorVendedorNoAno(propostas, anoBalanco);
+  const dadosBalanco = balancoMensal(propostas, anoCorrente, referencia.getUTCMonth());
+  const concluidasPorVendedorAno = concluidasPorVendedorNoAno(propostas, anoCorrente);
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
       <PainelDashboard
         comparativos={comparativos}
+        comparativosPorMes={comparativosPorMes}
+        mesAtualNumero={mesAtualNumero}
         series={series}
         balancoMensal={dadosBalanco}
-        anoBalanco={anoBalanco}
+        anoBalanco={anoCorrente}
         concluidasPorVendedorAno={concluidasPorVendedorAno}
         rascunhosParados={parados}
         curvaABC={curvaABC}

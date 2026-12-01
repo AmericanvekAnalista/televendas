@@ -11,6 +11,7 @@
   --border: rgba(11, 11, 11, 0.1);
   --delta-up: #006300;
   --delta-down: #d03b3b;
+  --brand: #db2777;
 }
 
 @theme inline {
@@ -24,6 +25,7 @@
   --color-border: var(--border);
   --color-delta-up: var(--delta-up);
   --color-delta-down: var(--delta-down);
+  --color-brand: var(--brand);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -40,6 +42,7 @@
     --border: rgba(255, 255, 255, 0.1);
     --delta-up: #0ca30c;
     --delta-down: #e66767;
+    --brand: #f472b6;
   }
 }
 

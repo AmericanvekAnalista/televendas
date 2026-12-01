@@ -68,14 +68,14 @@ export function RankingVendedores({
                 <ChartTooltipCard
                   titulo={d.vendedor}
                   linhas={[
-                    { rotulo: "Concluídas", valor: formatarNumero(d.quantidade), cor: cores.categorico[0] },
+                    { rotulo: "Concluídas", valor: formatarNumero(d.quantidade), cor: cores.brand },
                     { rotulo: "Valor", valor: formatarMoedaCompacta(d.valor) },
                   ]}
                 />
               );
             }}
           />
-          <Bar dataKey="valor" radius={[0, 4, 4, 0]} maxBarSize={24} fill={cores.categorico[0]} isAnimationActive={false}>
+          <Bar dataKey="valor" radius={[0, 4, 4, 0]} maxBarSize={24} fill={cores.brand} isAnimationActive={false}>
             <LabelList dataKey="valor" position="right" formatter={(v) => formatarMoedaCompacta(Number(v))} fill={cores.textPrimary} fontSize={13} />
           </Bar>
         </BarChart>

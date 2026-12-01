@@ -14,8 +14,12 @@ import { calcularDelta } from "@/lib/metrics";
 import type { ResumoCurvaABC } from "@/lib/curva-abc";
 import { formatarMoeda, formatarMoedaCompacta, formatarNumero, formatarPercentual } from "@/lib/format";
 
+const NOMES_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
 interface PainelDashboardProps {
   comparativos: Record<UnidadePeriodo, Comparativo>;
+  comparativosPorMes: Record<number, Comparativo>;
+  mesAtualNumero: number;
   series: Record<UnidadePeriodo, PontoSerie[]>;
   balancoMensal: PontoBalancoMensal[];
   anoBalanco: number;
@@ -31,6 +35,8 @@ const SEM_DELTA = { abs: 0, pct: null } as const;
 
 export function PainelDashboard({
   comparativos,
+  comparativosPorMes,
+  mesAtualNumero,
   series,
   balancoMensal,
   anoBalanco,
@@ -43,7 +49,8 @@ export function PainelDashboard({
 }: PainelDashboardProps) {
   const router = useRouter();
   const [unidade, setUnidade] = useState<UnidadePeriodo>("semana");
-  const comp = comparativos[unidade];
+  const [mesSelecionado, setMesSelecionado] = useState(mesAtualNumero);
+  const comp = unidade === "mes" ? comparativosPorMes[mesSelecionado] : comparativos.semana;
   const serie = series[unidade];
   const rotuloAnterior = unidade === "semana" ? "vs. semana anterior" : "vs. mês anterior";
 
@@ -106,13 +113,26 @@ export function PainelDashboard({
               type="button"
               onClick={() => setUnidade(u)}
               className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer ${
-                unidade === u ? "bg-text-primary text-background" : "text-text-secondary hover:text-text-primary"
+                unidade === u ? "bg-brand text-white" : "text-text-secondary hover:text-text-primary"
               }`}
             >
               {u === "semana" ? "Semana" : "Mês"}
             </button>
           ))}
           </div>
+          {unidade === "mes" ? (
+            <select
+              value={mesSelecionado}
+              onChange={(e) => setMesSelecionado(Number(e.target.value))}
+              className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-sm font-medium text-text-primary cursor-pointer"
+            >
+              {Array.from({ length: mesAtualNumero }, (_, i) => i + 1).map((m) => (
+                <option key={m} value={m}>
+                  {NOMES_MES[m - 1]}
+                </option>
+              ))}
+            </select>
+          ) : null}
         </div>
       </div>
 

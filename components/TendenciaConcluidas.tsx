@@ -41,7 +41,7 @@ export function TendenciaConcluidas({ serie, unidade }: TendenciaConcluidasProps
                 <ChartTooltipCard
                   titulo={d.rotulo}
                   linhas={[
-                    { rotulo: "Concluídas", valor: formatarNumero(d.concluidaCount), cor: d.atual ? cores.categorico[0] : cores.deEmphasis },
+                    { rotulo: "Concluídas", valor: formatarNumero(d.concluidaCount), cor: d.atual ? cores.brand : cores.deEmphasis },
                     { rotulo: "Valor", valor: formatarMoedaCompacta(d.concluidaValor) },
                   ]}
                 />
@@ -57,7 +57,7 @@ export function TendenciaConcluidas({ serie, unidade }: TendenciaConcluidasProps
               fontSize={11}
             />
             {serie.map((d) => (
-              <Cell key={d.inicio} fill={d.atual ? cores.categorico[0] : cores.deEmphasis} />
+              <Cell key={d.inicio} fill={d.atual ? cores.brand : cores.deEmphasis} />
             ))}
           </Bar>
         </BarChart>

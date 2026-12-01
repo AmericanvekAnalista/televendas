@@ -14,7 +14,11 @@ export const CORES = {
     deltaUpGood: "#006300",
     deltaDownBad: "#d03b3b",
     categorico: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#4a3aa7", "#e34948"],
-    ordinal: ["#86b6ef", "#5598e7", "#2a78d6", "#184f95"],
+    // Cor de destaque do painel (gráficos de uma série só) — separada do
+    // array categórico acima, que fica intacto e reservado pra quando o
+    // painel precisar mesmo de várias séries lado a lado.
+    brand: "#db2777",
+    ordinal: ["#f9a8d4", "#f472b6", "#ec4899", "#be185d"],
     deEmphasis: "#c3c2b7",
     status: { good: "#0ca30c", warning: "#fab219", serious: "#ec835a", critical: "#d03b3b" },
   },
@@ -30,7 +34,8 @@ export const CORES = {
     deltaUpGood: "#0ca30c",
     deltaDownBad: "#e66767",
     categorico: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767"],
-    ordinal: ["#86b6ef", "#5598e7", "#2a78d6", "#184f95"],
+    brand: "#f472b6",
+    ordinal: ["#f9a8d4", "#f472b6", "#ec4899", "#be185d"],
     deEmphasis: "#52514e",
     status: { good: "#0ca30c", warning: "#fab219", serious: "#ec835a", critical: "#d03b3b" },
   },

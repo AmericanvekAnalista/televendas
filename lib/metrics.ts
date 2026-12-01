@@ -172,6 +172,33 @@ export function compararPeriodo(
   };
 }
 
+/**
+ * Comparativo de um mês do calendário específico (ex: novembro inteiro),
+ * não da janela corrida "do dia 1 até hoje" que `compararPeriodo` usa —
+ * essencial pra consultar um mês passado qualquer, não só o atual. Se
+ * `mes` for o mês corrente, o período vai só até `referencia` (não inclui
+ * dias futuros); qualquer outro mês usa o mês inteiro.
+ */
+export function comparativoMesCalendario(propostas: Proposta[], ano: number, mes: number, referencia: Date): Comparativo {
+  const inicioAtual = new Date(Date.UTC(ano, mes - 1, 1));
+  const ultimoDiaDoMes = new Date(Date.UTC(ano, mes, 0));
+  const ehMesCorrente = ano === referencia.getUTCFullYear() && mes === referencia.getUTCMonth() + 1;
+  const fimAtual = ehMesCorrente && referencia < ultimoDiaDoMes ? referencia : ultimoDiaDoMes;
+
+  const inicioAnterior = new Date(Date.UTC(ano, mes - 2, 1));
+  const fimAnterior = new Date(Date.UTC(ano, mes - 1, 0));
+
+  const atual = { inicio: inicioAtual, fim: fimAtual };
+  const anterior = { inicio: inicioAnterior, fim: fimAnterior };
+  return {
+    unidade: "mes",
+    atual: resumoDoPeriodo(propostas, atual),
+    anterior: resumoDoPeriodo(propostas, anterior),
+    rotuloAtual: formatarRotuloFaixa(atual),
+    rotuloAnterior: formatarRotuloFaixa(anterior),
+  };
+}
+
 export function calcularDelta(atual: number, anterior: number): Delta {
   const abs = atual - anterior;
   const pct = anterior !== 0 ? abs / anterior : atual > 0 ? null : 0;

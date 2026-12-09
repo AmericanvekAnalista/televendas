@@ -34,7 +34,24 @@ export interface Proposta {
   /** Presente quando a proposta já gerou pedido de venda / NF integrados. */
   integrada: boolean;
   itens?: ItemProduto[];
+  /** Preenchidos manualmente no nosso painel (a Tiny não expõe isso pela
+   * API — só na tela de "ocorrências" dela, que não é um recurso público).
+   * Nunca tocados pela sincronização nem pela importação por planilha. */
+  motivoCategoria?: MotivoCategoria | null;
+  motivoDetalhe?: string | null;
 }
+
+/** Categorias fixas pra classificar por que uma proposta não foi
+ * aprovada — pensado pra achar padrão (por categoria, depois por
+ * produto), não só registrar texto livre solto. */
+export type MotivoCategoria = "nao_retornou" | "preco" | "declinou" | "outro";
+
+export const MOTIVO_CATEGORIA_LABEL: Record<MotivoCategoria, string> = {
+  nao_retornou: "Cliente não retornou",
+  preco: "Preço/valor",
+  declinou: "Cliente declinou",
+  outro: "Outro",
+};
 
 /** Estágios do funil, na ordem em que uma proposta avança. */
 export const ESTAGIOS_FUNIL: StatusProposta[] = [

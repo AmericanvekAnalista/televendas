@@ -5,9 +5,11 @@ import {
   serieTendencia,
   balancoMensal,
   concluidasPorVendedorNoAno,
+  naoAprovadasDoMes,
   rascunhosParados,
 } from "@/lib/metrics";
 import type { Comparativo } from "@/lib/metrics";
+import type { Proposta } from "@/lib/types";
 import { curvaABCAnoCorrente } from "@/lib/curva-abc";
 import { lerPropostasSalvas, lerItensVendidos } from "@/lib/store";
 import { loginConfigurado } from "@/lib/auth";
@@ -24,8 +26,10 @@ export default async function Page() {
   const anoCorrente = referencia.getUTCFullYear();
   const mesAtualNumero = referencia.getUTCMonth() + 1;
   const comparativosPorMes: Record<number, Comparativo> = {};
+  const naoAprovadasPorMes: Record<number, Proposta[]> = {};
   for (let m = 1; m <= mesAtualNumero; m++) {
     comparativosPorMes[m] = comparativoMesCalendario(propostas, anoCorrente, m, referencia);
+    naoAprovadasPorMes[m] = naoAprovadasDoMes(propostas, anoCorrente, m);
   }
   const comparativos = {
     semana: compararPeriodo(propostas, "semana", referencia),
@@ -49,6 +53,7 @@ export default async function Page() {
       <PainelDashboard
         comparativos={comparativos}
         comparativosPorMes={comparativosPorMes}
+        naoAprovadasPorMes={naoAprovadasPorMes}
         mesAtualNumero={mesAtualNumero}
         series={series}
         balancoMensal={dadosBalanco}

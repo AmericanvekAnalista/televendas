@@ -51,6 +51,8 @@ interface LinhaTabela {
   vendedor: string;
   status: StatusProposta;
   integrada: boolean;
+  motivo_categoria: string | null;
+  motivo_detalhe: string | null;
 }
 
 function paraProposta(linha: LinhaTabela): Proposta {
@@ -64,7 +66,25 @@ function paraProposta(linha: LinhaTabela): Proposta {
     vendedor: linha.vendedor,
     status: linha.status,
     integrada: linha.integrada,
+    motivoCategoria: (linha.motivo_categoria as Proposta["motivoCategoria"]) ?? null,
+    motivoDetalhe: linha.motivo_detalhe,
   };
+}
+
+/** Grava o motivo de não aprovação — update direcionado, nunca passa
+ * pelo upsert do sync (que não inclui essas colunas), então uma
+ * sincronização nunca apaga o que foi preenchido manualmente aqui. */
+export async function salvarMotivo(
+  numero: number,
+  motivoCategoria: Proposta["motivoCategoria"],
+  motivoDetalhe: string | null,
+): Promise<void> {
+  const supabase = getClient();
+  const { error } = await supabase
+    .from("propostas_televendas")
+    .update({ motivo_categoria: motivoCategoria, motivo_detalhe: motivoDetalhe })
+    .eq("numero", numero);
+  if (error) throw new Error(`Falha ao salvar motivo no Supabase: ${error.message}`);
 }
 
 export async function lerPropostasSalvas(): Promise<Proposta[]> {
@@ -96,11 +116,18 @@ interface LinhaItem {
   data_criacao: string;
 }
 
+/**
+ * Só itens de propostas concluídas — a tabela agora também guarda itens
+ * de propostas não aprovadas (pra cruzar motivo x produto no futuro),
+ * então o filtro por status aqui não é cosmético: sem ele a Curva ABC
+ * contaria produtos de vendas que nunca aconteceram.
+ */
 export async function lerItensVendidos(): Promise<ItemVendido[]> {
   const supabase = getClient();
   const { data, error } = await supabase
     .from("propostas_televendas_itens")
-    .select("numero_proposta, produto_id, sku, descricao, quantidade, valor_total, data_criacao");
+    .select("numero_proposta, produto_id, sku, descricao, quantidade, valor_total, data_criacao")
+    .eq("status", "concluida");
   if (error) throw new Error(`Falha ao ler itens de produtos do Supabase: ${error.message}`);
   return (data ?? []).map((linha: LinhaItem) => ({
     numeroProposta: linha.numero_proposta,
@@ -165,7 +192,10 @@ export async function mesclarESalvar(novas: Proposta[]): Promise<ResumoMesclagem
     for (const r of existentes ?? []) numerosExistentes.add(r.numero as number);
   }
 
-  const linhas: LinhaTabela[] = lista.map((p) => ({
+  // Nunca inclui motivo_categoria/motivo_detalhe aqui — essas colunas só
+  // são escritas por salvarMotivo(), pra uma sincronização nunca apagar
+  // o que foi preenchido manualmente no painel.
+  const linhas = lista.map((p) => ({
     numero: p.numero,
     data_criacao: p.dataCriacao,
     proximo_contato: p.proximoContato,
@@ -181,11 +211,14 @@ export async function mesclarESalvar(novas: Proposta[]): Promise<ResumoMesclagem
     .upsert(linhas.map((l) => ({ ...l, atualizado_em: new Date().toISOString() })), { onConflict: "numero" });
   if (erroUpsert) throw new Error(`Falha ao salvar propostas no Supabase: ${erroUpsert.message}`);
 
-  // Itens/produtos — só vêm da sincronização com a Tiny (base da Curva ABC).
+  // Itens/produtos — só vêm da sincronização com a Tiny. Guarda o status
+  // junto (denormalizado) pra poder filtrar depois: concluídas pra Curva
+  // ABC, não aprovadas pra cruzar com o motivo de perda.
   const linhasItens = lista.flatMap((p) =>
     (p.itens ?? []).map((item: ItemProduto) => ({
       numero_proposta: p.numero,
       data_criacao: p.dataCriacao,
+      status: p.status,
       produto_id: item.produtoId,
       sku: item.sku,
       descricao: item.descricao,

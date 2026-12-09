@@ -9,9 +9,11 @@ import { TendenciaConcluidas } from "./TendenciaConcluidas";
 import { BalancoMensal } from "./BalancoMensal";
 import { RankingVendedores } from "./RankingVendedores";
 import { CurvaABC } from "./CurvaABC";
+import { MotivosNaoAprovada } from "./MotivosNaoAprovada";
 import type { Comparativo, Contagem, PontoBalancoMensal, PontoSerie, UnidadePeriodo } from "@/lib/metrics";
 import { calcularDelta } from "@/lib/metrics";
 import type { ResumoCurvaABC } from "@/lib/curva-abc";
+import type { Proposta } from "@/lib/types";
 import { formatarMoeda, formatarMoedaCompacta, formatarNumero, formatarPercentual } from "@/lib/format";
 
 const NOMES_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -19,6 +21,7 @@ const NOMES_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "
 interface PainelDashboardProps {
   comparativos: Record<UnidadePeriodo, Comparativo>;
   comparativosPorMes: Record<number, Comparativo>;
+  naoAprovadasPorMes: Record<number, Proposta[]>;
   mesAtualNumero: number;
   series: Record<UnidadePeriodo, PontoSerie[]>;
   balancoMensal: PontoBalancoMensal[];
@@ -36,6 +39,7 @@ const SEM_DELTA = { abs: 0, pct: null } as const;
 export function PainelDashboard({
   comparativos,
   comparativosPorMes,
+  naoAprovadasPorMes,
   mesAtualNumero,
   series,
   balancoMensal,
@@ -177,6 +181,14 @@ export function PainelDashboard({
         <EstagiosFunil porStatus={comp.atual.porStatus} />
         <RankingVendedores porVendedor={comp.atual.porVendedor} />
       </div>
+
+      {unidade === "mes" ? (
+        <MotivosNaoAprovada
+          key={mesSelecionado}
+          propostas={naoAprovadasPorMes[mesSelecionado] ?? []}
+          mesRotulo={`${NOMES_MES[mesSelecionado - 1]}/${anoBalanco}`}
+        />
+      ) : null}
 
       <TendenciaConcluidas serie={serie} unidade={unidade} />
 

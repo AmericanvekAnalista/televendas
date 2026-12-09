@@ -199,6 +199,14 @@ export function comparativoMesCalendario(propostas: Proposta[], ano: number, mes
   };
 }
 
+/** Propostas "não aprovada" de um mês do calendário — base da tela de
+ * motivos de não aprovação (preenchida manualmente pela Ivis). */
+export function naoAprovadasDoMes(propostas: Proposta[], ano: number, mes: number): Proposta[] {
+  const inicio = new Date(Date.UTC(ano, mes - 1, 1));
+  const fim = new Date(Date.UTC(ano, mes, 0));
+  return propostas.filter((p) => p.status === "nao_aprovada" && noIntervalo(p.dataCriacao, inicio, fim));
+}
+
 export function calcularDelta(atual: number, anterior: number): Delta {
   const abs = atual - anterior;
   const pct = anterior !== 0 ? abs / anterior : atual > 0 ? null : 0;

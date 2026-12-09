@@ -328,10 +328,11 @@ export async function GET(request: Request) {
       vendedor,
       status,
       integrada: status === "concluida",
-      // Itens só importam pra Curva ABC, que só olha propostas concluídas
-      // (vendas de fato) — não vale a pena guardar pra rascunho/pendente/etc.
+      // Itens importam pra Curva ABC (só concluídas) e pro cruzamento
+      // motivo x produto das não aprovadas — não vale a pena guardar pra
+      // rascunho/pendente/etc, que ainda não tem desfecho.
       itens:
-        status === "concluida"
+        status === "concluida" || status === "nao_aprovada"
           ? itensDetalhe.map((i) => ({
               produtoId: i.produto.id,
               sku: i.produto.sku || null,

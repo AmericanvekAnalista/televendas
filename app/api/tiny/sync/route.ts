@@ -136,6 +136,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const janela = Number(url.searchParams.get("janela")) || JANELA_DIAS;
   const offset = Number(url.searchParams.get("offset")) || 0;
+  const loteHistorico = Number(url.searchParams.get("loteHistorico")) || LOTE_HISTORICO;
   const dataInicioParam = url.searchParams.get("dataInicio");
   const dataFimParam = url.searchParams.get("dataFim");
 
@@ -245,9 +246,12 @@ export async function GET(request: Request) {
   const todosItensSemDuplicata = todosItens.filter((i) => (idsVistos.has(i.id) ? false : (idsVistos.add(i.id), true)));
 
   // Corta o lote desta chamada — em janelas grandes (backfill) o resto fica
-  // pra próxima chamada, com offset=proximoOffset.
-  const itens = todosItensSemDuplicata.slice(offset, offset + LOTE_HISTORICO);
-  const proximoOffset = offset + LOTE_HISTORICO < todosItensSemDuplicata.length ? offset + LOTE_HISTORICO : null;
+  // pra próxima chamada, com offset=proximoOffset. Overridável via
+  // ?loteHistorico= quando a listagem da janela cresce (reprocessando o
+  // ano inteiro a cada chamada) e aproxima o lote padrão do teto de
+  // maxDuration — mesma ideia do `?janela=` acima, mas pro backfill.
+  const itens = todosItensSemDuplicata.slice(offset, offset + loteHistorico);
+  const proximoOffset = offset + loteHistorico < todosItensSemDuplicata.length ? offset + loteHistorico : null;
 
   // 2. Detalhe de cada um — só ele tem quem assinou a proposta. Uma falha
   // aqui não é cosmética como no nome do cliente: o orçamento inteiro fica

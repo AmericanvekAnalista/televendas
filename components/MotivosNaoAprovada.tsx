@@ -148,17 +148,17 @@ export function MotivosNaoAprovada({ propostas, mesRotulo }: MotivosNaoAprovadaP
                   </select>
                 </td>
                 <td className="px-4 py-2 sm:px-5">
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
+                  <div className="flex items-start gap-2">
+                    <textarea
+                      rows={2}
                       defaultValue={l.motivoDetalhe}
                       onBlur={(e) => atualizar(l.numero, "motivoDetalhe", e.target.value)}
                       placeholder="Detalhe opcional"
-                      className="w-full min-w-[160px] rounded-md border border-border bg-surface px-2 py-1 text-sm text-text-primary"
+                      className="w-full min-w-[220px] resize-y rounded-md border border-border bg-surface px-2 py-1.5 text-sm leading-snug text-text-primary"
                     />
-                    {estados[l.numero] === "salvando" ? <span className="shrink-0 text-xs text-text-muted">salvando…</span> : null}
-                    {estados[l.numero] === "salvo" ? <span className="shrink-0 text-xs text-delta-up">salvo</span> : null}
-                    {estados[l.numero] === "erro" ? <span className="shrink-0 text-xs text-delta-down">erro</span> : null}
+                    {estados[l.numero] === "salvando" ? <span className="shrink-0 pt-1.5 text-xs text-text-muted">salvando…</span> : null}
+                    {estados[l.numero] === "salvo" ? <span className="shrink-0 pt-1.5 text-xs text-delta-up">salvo</span> : null}
+                    {estados[l.numero] === "erro" ? <span className="shrink-0 pt-1.5 text-xs text-delta-down">erro</span> : null}
                   </div>
                 </td>
               </tr>

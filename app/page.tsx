@@ -11,7 +11,7 @@ import {
 import type { Comparativo } from "@/lib/metrics";
 import type { Proposta } from "@/lib/types";
 import { curvaABCAnoCorrente } from "@/lib/curva-abc";
-import { lerPropostasSalvas, lerItensVendidos } from "@/lib/store";
+import { lerPropostasSalvas, lerItensVendidos, lerItensNaoAprovados } from "@/lib/store";
 import { loginConfigurado } from "@/lib/auth";
 
 // Sem isso, o Next serviria a versão pré-renderizada em build (sem os dados
@@ -19,7 +19,11 @@ import { loginConfigurado } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const [propostas, itensVendidos] = await Promise.all([lerPropostasSalvas(), lerItensVendidos()]);
+  const [propostas, itensVendidos, itensNaoAprovados] = await Promise.all([
+    lerPropostasSalvas(),
+    lerItensVendidos(),
+    lerItensNaoAprovados(),
+  ]);
   const referencia = new Date();
   const semDados = propostas.length === 0;
 
@@ -42,6 +46,7 @@ export default async function Page() {
   };
   const parados = rascunhosParados(propostas, referencia, 15);
   const curvaABC = curvaABCAnoCorrente(itensVendidos, referencia);
+  const produtosNaoAprovados = curvaABCAnoCorrente(itensNaoAprovados, referencia);
   const empresa = process.env.EMPRESA_NOME || null;
   // Mês atual (0-indexado) == quantidade de meses já fechados no ano — cobre
   // jan-nov quando rodado em dezembro, e segue certo nos meses seguintes.
@@ -61,6 +66,7 @@ export default async function Page() {
         concluidasPorVendedorAno={concluidasPorVendedorAno}
         rascunhosParados={parados}
         curvaABC={curvaABC}
+        produtosNaoAprovados={produtosNaoAprovados}
         semDados={semDados}
         empresa={empresa}
         loginConfigurado={loginConfigurado()}

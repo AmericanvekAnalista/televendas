@@ -9,6 +9,7 @@ import { TendenciaConcluidas } from "./TendenciaConcluidas";
 import { BalancoMensal } from "./BalancoMensal";
 import { RankingVendedores } from "./RankingVendedores";
 import { CurvaABC } from "./CurvaABC";
+import { ProdutosNaoAprovados } from "./ProdutosNaoAprovados";
 import { MotivosNaoAprovada } from "./MotivosNaoAprovada";
 import type { Comparativo, Contagem, PontoBalancoMensal, PontoSerie, UnidadePeriodo } from "@/lib/metrics";
 import { calcularDelta } from "@/lib/metrics";
@@ -29,6 +30,7 @@ interface PainelDashboardProps {
   concluidasPorVendedorAno: Record<string, Contagem>;
   rascunhosParados: Contagem;
   curvaABC: ResumoCurvaABC;
+  produtosNaoAprovados: ResumoCurvaABC;
   semDados: boolean;
   empresa: string | null;
   loginConfigurado: boolean;
@@ -47,6 +49,7 @@ export function PainelDashboard({
   concluidasPorVendedorAno,
   rascunhosParados,
   curvaABC,
+  produtosNaoAprovados,
   semDados,
   empresa,
   loginConfigurado,
@@ -203,6 +206,8 @@ export function PainelDashboard({
       </div>
 
       <CurvaABC resumo={curvaABC} />
+
+      <ProdutosNaoAprovados resumo={produtosNaoAprovados} />
 
       <div className="rounded-xl border border-border bg-surface p-4 sm:p-5">
         <div className="flex items-center justify-between gap-4">

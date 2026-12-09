@@ -116,18 +116,12 @@ interface LinhaItem {
   data_criacao: string;
 }
 
-/**
- * Só itens de propostas concluídas — a tabela agora também guarda itens
- * de propostas não aprovadas (pra cruzar motivo x produto no futuro),
- * então o filtro por status aqui não é cosmético: sem ele a Curva ABC
- * contaria produtos de vendas que nunca aconteceram.
- */
-export async function lerItensVendidos(): Promise<ItemVendido[]> {
+async function buscarItensPorStatus(status: StatusProposta): Promise<ItemVendido[]> {
   const supabase = getClient();
   const { data, error } = await supabase
     .from("propostas_televendas_itens")
     .select("numero_proposta, produto_id, sku, descricao, quantidade, valor_total, data_criacao")
-    .eq("status", "concluida");
+    .eq("status", status);
   if (error) throw new Error(`Falha ao ler itens de produtos do Supabase: ${error.message}`);
   return (data ?? []).map((linha: LinhaItem) => ({
     numeroProposta: linha.numero_proposta,
@@ -138,6 +132,24 @@ export async function lerItensVendidos(): Promise<ItemVendido[]> {
     valorTotal: Number(linha.valor_total),
     dataCriacao: linha.data_criacao,
   }));
+}
+
+/**
+ * Só itens de propostas concluídas — a tabela também guarda itens de
+ * propostas não aprovadas (pra achar padrão de produto nas perdas), então
+ * o filtro por status aqui não é cosmético: sem ele a Curva ABC contaria
+ * produtos de vendas que nunca aconteceram.
+ */
+export async function lerItensVendidos(): Promise<ItemVendido[]> {
+  return buscarItensPorStatus("concluida");
+}
+
+/** Itens de propostas não aprovadas — base do painel de produtos recorrentes
+ * em propostas perdidas. Só existe a partir de quando a sincronização
+ * passou a guardar isso (ver sync/route.ts); meses anteriores a essa data
+ * ficam sem dado até um backfill explícito re-processá-los. */
+export async function lerItensNaoAprovados(): Promise<ItemVendido[]> {
+  return buscarItensPorStatus("nao_aprovada");
 }
 
 export interface ResumoMesclagem {
